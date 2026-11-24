@@ -1,97 +1,185 @@
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>coder-app-name</title>
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-    />
-    <style>
-      /* 内联样式确保主题色立即生效，避免闪烁 */
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-      }
-      html.light,
-      html.light body {
-        background-color: #ffffff !important;
-        color: #000000;
-      }
-      html.dark,
-      html.dark body {
-        background-color: #1a1a1a !important;
-        color: #ffffff;
-      }
-    </style>
-    <script>
-      // 在 React 加载前立即设置主题，避免闪烁
-      (function () {
-        const isInIframe = window.self !== window.top;
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WinGlass Audio Player</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js"></script>
+</head>
+<body>
+<div id="appRoot">
+  <!-- Ambient Backdrop -->
+  <div id="ambientBackdrop" aria-hidden="true"></div>
 
-        function applyThemeToDOM(theme) {
-          document.documentElement.classList.remove("light", "dark");
-          document.documentElement.classList.add(theme);
-          document.documentElement.setAttribute("data-theme", theme);
-        }
+  <!-- Main Container -->
+  <main id="mainContainer">
+    <!-- Titlebar -->
+    <header id="titlebar">
+      <div class="titlebar-left">
+        <span class="led led-green" id="ledPower" aria-label="Power LED"></span>
+        <span class="led led-red" id="beatLed" aria-label="Beat LED"></span>
+        <span class="led led-yellow" id="ledStereo" aria-label="Stereo LED"></span>
+      </div>
+      <div class="titlebar-center">
+        <span id="titlebarText">WinGlass Audio Player</span>
+      </div>
+      <div class="titlebar-right">
+        <span id="oledClock" class="oled-clock" aria-label="Clock">00:00</span>
+      </div>
+    </header>
 
-        if (isInIframe) {
-          // 监听父窗口主动推送的主题消息
-          window.addEventListener("message", function (event) {
-            if (event.data && typeof event.data.theme === "string") {
-              const theme = event.data.theme;
-              if (theme === "light" || theme === "dark") {
-                applyThemeToDOM(theme);
-              }
-            }
-          });
-        } else {
-          // 非 iframe 环境，使用默认 light 主题
-          applyThemeToDOM("light");
-        }
-      })();
-    </script>
-      <script>
-      (function () {
-        if (window.self === window.top) return;
-        var reported = {};
-        window.addEventListener("error", function (event) {
-          // 资源加载失败的 error 事件没有 message，此处仅上报 JS 运行时错误
-          if (!event || !event.message) return;
-          var key =
-            event.message + "|" + (event.filename || "") + "|" + (event.lineno || 0);
-          if (reported[key]) return; // 相同错误只上报一次，避免渲染循环刷屏
-          reported[key] = true;
-          try {
-            window.parent.postMessage(
-              {
-                type: "sandbox-runtime-error",
-                payload: {
-                  message: String(event.message).slice(0, 500),
-                  filename: event.filename || "",
-                  lineno: event.lineno || 0,
-                  colno: event.colno || 0,
-                  stack:
-                    event.error && event.error.stack
-                      ? String(event.error.stack).slice(0, 2000)
-                      : ""
-                }
-              },
-              "*"
-            );
-          } catch (e) {
-            /* 上报失败不影响页面运行 */
-          }
-        });
-      })();
-    </script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+    <!-- OLED Display -->
+    <section id="oledDisplay" aria-label="Track Information Display">
+      <div id="marqueeContainer">
+        <span id="marquee" class="marquee-text">WinGlass Audio Player — Carregando...</span>
+      </div>
+      <div id="oledInfo">
+        <span id="titleDisplay" class="oled-line">—</span>
+        <span id="artistDisplay" class="oled-line oled-artist">—</span>
+        <span id="yearDisplay" class="oled-line oled-year"></span>
+      </div>
+      <div id="timeDisplay">
+        <span id="currentTime">0:00</span>
+        <span id="separator">/</span>
+        <span id="totalTime">0:00</span>
+      </div>
+    </section>
+
+    <!-- Spectrum / Visualizer Stage -->
+    <section id="vizStage" aria-label="Audio Visualizer">
+      <canvas id="spectrumCanvas"></canvas>
+      <div id="hudBadge" class="hud-badge" aria-live="polite">FFT Ao Vivo</div>
+      <div id="vizControls">
+        <label for="visStyleSelect" class="sr-only">Visualização</label>
+        <select id="visStyleSelect" aria-label="Estilo de visualização">
+          <option value="auto">Genre Auto</option>
+          <option value="0">LED Bars</option>
+          <option value="1">Dual Glow</option>
+          <option value="2">Bass Reactor</option>
+          <option value="3">Aurora</option>
+          <option value="4">Cyber Grid</option>
+          <option value="5">CRT Scope</option>
+        </select>
+        <button id="immersiveBtn" aria-label="Modo imersivo" title="Modo Imersivo">⛶</button>
+      </div>
+    </section>
+
+    <!-- Cover Art -->
+    <section id="coverSection" aria-label="Album Cover">
+      <div id="coverContainer">
+        <div id="coverHalo" aria-hidden="true"></div>
+        <img id="coverArt" src="" alt="Capa do álbum" width="200" height="200" loading="lazy">
+      </div>
+    </section>
+
+    <!-- Search Section -->
+    <section id="searchSection" aria-label="Busca de músicas">
+      <form id="searchForm" autocomplete="off">
+        <div class="field-group">
+          <label for="artistInput">Nome exato do cantor/artista</label>
+          <input type="text" id="artistInput" required placeholder="Ex.: Roberto Carlos" autocomplete="off">
+          <p id="artistHint" class="field-hint" aria-describedby="artistInput">⚠ Digite o nome EXATO do cantor (com acentos e sobrenome). Nomes incompletos ou com erro não retornam resultados.</p>
+          <div id="artistStatus" class="artist-status" aria-live="polite"></div>
+        </div>
+        <div class="field-group">
+          <label for="songInput">Trecho da música (título ou parte da letra)</label>
+          <input type="text" id="songInput" required minlength="2" placeholder="Ex.: Detalhes, ou 'se alguém lhe perguntar'" autocomplete="off">
+          <p id="songHint" class="field-hint">Informe o título ou um trecho da letra para trazer as melhores respostas.</p>
+        </div>
+        <div id="searchValidation" class="validation-msg" aria-live="polite"></div>
+        <button type="submit" id="searchBtn">🔍 Buscar</button>
+      </form>
+    </section>
+
+    <!-- Results Drawer -->
+    <section id="resultsDrawer" aria-label="Resultados da busca">
+      <div id="activeTrackBar" class="active-track-bar" hidden>
+        <span id="activeTrackInfo">—</span>
+        <button id="expandResultsBtn" class="btn-small">Expandir resultados (0)</button>
+      </div>
+      <div id="resultsBody" class="results-body" aria-live="polite">
+        <p class="placeholder-text">Preencha os campos acima e clique em Buscar.</p>
+      </div>
+      <div id="suggestions" class="suggestions-container" hidden></div>
+    </section>
+
+    <!-- Player Deck -->
+    <section id="playerDeck" aria-label="Controles do player">
+      <audio id="audioPlayer" controlsList="nodownload" preload="metadata" crossorigin="anonymous"></audio>
+      <div id="transportControls">
+        <button id="prevBtn" aria-label="Anterior" title="Anterior">⏮</button>
+        <button id="playBtn" aria-label="Reproduzir" title="Play">▶</button>
+        <button id="pauseBtn" aria-label="Pausar" title="Pause">⏸</button>
+        <button id="stopBtn" aria-label="Parar" title="Stop">⏹</button>
+        <button id="nextBtn" aria-label="Próxima" title="Próxima">⏭</button>
+        <button id="loopBtn" aria-label="Loop" title="Loop">🔁</button>
+        <button id="muteBtn" aria-label="Mudo" title="Mudo">🔊</button>
+      </div>
+      <div id="sliderControls">
+        <label for="volumeSlider" class="slider-label">Vol</label>
+        <input type="range" id="volumeSlider" min="0" max="100" value="95" aria-label="Volume">
+        <label for="speedSlider" class="slider-label">Speed</label>
+        <input type="range" id="speedSlider" min="50" max="200" value="100" aria-label="Velocidade">
+        <span id="speedValue">1.0x</span>
+      </div>
+      <div id="directUrlGroup">
+        <label for="directUrl" class="slider-label">URL direta:</label>
+        <input type="url" id="directUrl" placeholder="Cole URL de áudio/vídeo/M3U">
+        <button id="directUrlBtn" class="btn-small">Carregar</button>
+      </div>
+    </section>
+
+    <!-- Lyrics & Translation Section -->
+    <section id="lyricsSection" aria-label="Letra e tradução">
+      <div id="lyricsHeader">
+        <h3>Letra</h3>
+        <span id="langBadge" class="lang-badge" aria-live="polite"></span>
+      </div>
+      <div id="lyricsPanels">
+        <div class="lyrics-panel">
+          <label for="lyricsOriginal" class="panel-label">Original</label>
+          <textarea id="lyricsOriginal" readonly aria-label="Letra original"></textarea>
+        </div>
+        <div class="lyrics-panel">
+          <label for="lyricsTranslation" class="panel-label">Tradução PT-BR</label>
+          <textarea id="lyricsTranslation" readonly aria-label="Tradução PT-BR"></textarea>
+        </div>
+      </div>
+      <div id="lyricsFallback" hidden>
+        <a id="googleTranslateLink" href="#" target="_blank" rel="noopener">Traduzir no Google Translate ↗</a>
+      </div>
+    </section>
+
+    <!-- Composer / Credits Section -->
+    <section id="composerSection" aria-label="Composição e créditos">
+      <h3>Composição & Créditos</h3>
+      <div id="composerInfo" aria-live="polite"></div>
+      <div id="compositionHistory" aria-live="polite"></div>
+    </section>
+
+    <!-- M3U Generator -->
+    <section id="m3uSection" aria-label="Gerador de playlist M3U">
+      <h3>Playlist .M3U</h3>
+      <div id="m3uControls">
+        <button id="m3uGenerate" class="btn-small">Gerar Playlist</button>
+        <button id="m3uCopy" class="btn-small">📋 Copiar</button>
+        <button id="m3uDownload" class="btn-small">💾 Baixar .m3u</button>
+      </div>
+      <pre id="m3uPreview" aria-label="Preview da playlist"></pre>
+    </section>
+
+    <!-- Status Bar -->
+    <footer id="statusBar" aria-live="polite">
+      <span id="statusText">Pronto.</span>
+    </footer>
+  </main>
+</div>
+
+<!-- Immersive Overlay -->
+<div id="immersiveOverlay" hidden aria-label="Modo imersivo">
+  <canvas id="immersiveCanvas"></canvas>
+  <button id="exitImmersive" aria-label="Sair do modo imersivo">✕</button>
+</div>
+</body>
 </html>
