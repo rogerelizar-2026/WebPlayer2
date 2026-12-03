@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import { copyFileSync, mkdirSync, existsSync } from "fs";
 
-// Simple plugin to copy static files for file:// compatibility
 function copyStaticFiles() {
   return {
     name: 'copy-static',
@@ -18,12 +17,9 @@ export default defineConfig({
   plugins: [copyStaticFiles()],
   build: {
     outDir: 'dist',
+    emptyOutDir: true,
     rollupOptions: {
-      input: './index.html',
-      output: {
-        entryFileNames: '[name].js',
-        assetFileNames: '[name].[ext]'
-      }
+      input: './index.html'
     }
   },
   server: {
